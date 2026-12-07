@@ -6,7 +6,7 @@ Reusable C++20 terminal multiplexer library and CLI. A detached server owns PTY 
 
 Part of the [Bro ecosystem](https://github.com/wlejon/bro/blob/main/docs/ecosystem.md), providing session persistence for `<terminal>` and the terminal app in [helmapps](https://github.com/wlejon/helmapps).
 
-Builds on `brolink`, [bropty](https://github.com/wlejon/bropty), [brosearch](https://github.com/wlejon/brosearch), and optionally [broimage](https://github.com/wlejon/broimage), with no `bro` or `bronze` dependency.
+Builds on `brolink`, [bropty](https://github.com/wlejon/bropty), [brosearch](https://github.com/wlejon/brosearch), and optionally [broimage](https://github.com/wlejon/broimage) (with [bromath](https://github.com/wlejon/bromath) when `BROMUX_WITH_BROIMAGE=ON`), with no `bro` or `bronze` dependency.
 
 ## Quick Start
 
@@ -46,7 +46,7 @@ int main() {
 
 - **Server-side emulation**: Runs a `bropty::Terminal` per session; clients receive state snapshots, per-client dirty-row diffs with scroll detection, and on-demand scrollback via `bropty::TerminalView`.
 - **Multi-client & flow control**: Supports resize policies (`latest`, `smallest`, `largest`, `fixed`), read-only/no-resize attachments, bounded flood slices, and ack-windowed diffs so slow clients never build a backlog.
-- **Secure local IPC & SSH relay**: Mode `0600` Unix sockets with `SO_PEERCRED`/`LOCAL_PEERCRED` on POSIX, user-SID DACL named pipes on Windows, and remote attach over `ssh host bromux proxy` with no custom crypto or `libssh`.
+- **Secure local IPC & SSH relay**: Mode `0600` Unix sockets with `SO_PEERCRED` (Linux) / `getpeereid()` (macOS/BSD), user-SID DACL named pipes on Windows, and remote attach over `ssh host bromux proxy` with no custom crypto or `libssh`.
 - **Zero-dependency event loop & daemon**: Built-in `poll` + self-pipe (POSIX) and IOCP (Windows), auto-starting detached daemon, race-free startup, crashed-socket reclamation, and idle exit.
 - **CLI included**: `bromux new`, `bromux attach` (`Ctrl-]` detaches), `bromux ls --ssh me@box`, `bromux server`, and `bromux proxy`.
 

@@ -25,11 +25,11 @@ Platform support is verified in CI across GCC, Clang, and MSVC:
 |----------|----------|-----------|------------|---------------|
 | **Linux** (x86-64, AArch64) | GCC 12+, Clang 16+ | Unix domain sockets (mode `0600` in `0700` dir, `SO_PEERCRED`) | `poll` + self-pipe | bropty POSIX PTY |
 | **Windows** (x86-64) | MSVC 2022+ | Named Pipes (`\\.\pipe\bromux-<SID>-<name>`, restricted DACL, remote clients rejected) | I/O Completion Ports (IOCP) | bropty ConPTY |
-| **macOS** (Apple Silicon, Intel) | Apple Clang | Unix domain sockets (mode `0600`, `LOCAL_PEERCRED`) | `poll` + self-pipe | bropty POSIX PTY |
+| **macOS** (Apple Silicon, Intel) | Apple Clang | Unix domain sockets (mode `0600`, `getpeereid()`) | `poll` + self-pipe | bropty POSIX PTY |
 
 ### Transport details
 
-- **POSIX local sockets**: Created with mode `0600` inside a private `0700` directory; peer credentials are verified via `SO_PEERCRED` (Linux) or `LOCAL_PEERCRED` (macOS).
+- **POSIX local sockets**: Created with mode `0600` inside a private `0700` directory; peer credentials are verified via `SO_PEERCRED` (Linux) or `getpeereid()` (macOS/BSD).
 - **Windows named pipes**: Protected by a DACL admitting only the current user SID, rejecting remote callers via `PipeMode::RejectRemoteClients`, with the client verifying the server process owner.
 - **SSH remote attach**: `ssh host bromux proxy` relays raw protocol bytes over stdio to the remote host's local server. Transport security is delegated entirely to SSH, adding no custom crypto and no `libssh` dependency.
 
@@ -51,6 +51,9 @@ The default server name is `default`. Override it with `-L name` or the `BROMUX_
 | `bromux/stream.h` | `Stream`, local Unix socket, Windows named pipe, and SSH proxy streams (brolink's, under bromux names) |
 | `bromux/screen_model.h`, `bromux/screen_source.h` | Client-side screen state and `bropty::RowSource` adapter for viewport, search, and selection |
 | `bromux/protocol.h`, `bromux/wire.h` | Wire protocol messages, framing, and serialization |
+| `bromux/codec.h` | Screen/row/command frame op codec (`FrameMsg::ops`) and client-side decoding containers |
+| `bromux/image_codec.h` | Inline image wire encoding/decoding (`Op_Images` / `Op_ImageData`, protocol minor 1) |
+| `bromux/paths.h` | Per-user local socket / named pipe endpoint resolution (`$BROMUX_SOCKET`, `kDefaultServerName`) |
 | `bromux/tee.h` | Session input/output recording and verification replay |
 
 ### Client behavior
@@ -103,10 +106,12 @@ Every test is a real ctest executable that verifies invariants in Release builds
 | `test_codec` | Row and screen diff codecs against random terminals, scroll operations, malformed packets |
 | `test_source` | `ScreenSource` and `bropty::TerminalView` over remote streams, async history arrivals, epoch numbering, eviction |
 | `test_server` | Session management, input routing, resize policies, forwarded events, clipboard policies, metadata/blobs, frame diffs, disconnects |
+| `test_minor1` | Protocol minor-1 features (Feed, foreground process, OSC 133/22/99, inline image streaming) and minor-0 backward compatibility |
 | `test_oracle` | Random VT streams and real shells under multi-client churn; `vi` session testing on POSIX |
 | `test_flow` | Flood fairness across sessions, stalled client ack windows, abrupt client kills |
 | `test_daemon` | Auto-start, background persistence, idle exit timeout, concurrent start races, crashed server cleanup, CLI and proxy operations |
 | `test_remote` | End-to-end oracle stream verification over live `ssh host bromux proxy` |
+| `process_census_before`, `process_census_after` | CTest fixture setup/cleanup (`proc_census`) verifying no test leaves behind orphaned servers, helpers, or ConPTY hosts |
 
 ### CI skips & environment variables
 
