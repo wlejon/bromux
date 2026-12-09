@@ -6,7 +6,7 @@ Reusable C++20 terminal multiplexer library and CLI. A detached server owns PTY 
 
 Part of the [Bro ecosystem](https://github.com/wlejon/bro/blob/main/docs/ecosystem.md), providing session persistence for `<terminal>` and the terminal app in [helmapps](https://github.com/wlejon/helmapps).
 
-Builds on `brolink`, [bropty](https://github.com/wlejon/bropty), [brosearch](https://github.com/wlejon/brosearch), and optionally [broimage](https://github.com/wlejon/broimage) (with [bromath](https://github.com/wlejon/bromath) when `BROMUX_WITH_BROIMAGE=ON`), with no `bro` or `bronze` dependency.
+Builds on [brolink](https://github.com/wlejon/brolink), [bropty](https://github.com/wlejon/bropty), [brosearch](https://github.com/wlejon/brosearch), and optionally [broimage](https://github.com/wlejon/broimage) (with [bromath](https://github.com/wlejon/bromath) when `BROMUX_WITH_BROIMAGE=ON`), with no `bro` or `bronze` dependency.
 
 ## Quick Start
 
@@ -76,8 +76,8 @@ target_link_libraries(my_terminal PRIVATE bromux::bromux)
 ```
 
 CMake options:
-- `BROMUX_BUILD_TESTS`: Build the ctest suite (`ON` top-level, `OFF` embedded).
-- `BROMUX_WITH_BROIMAGE`: Decode compressed inline images via `broimage` (`ON`).
+- `BROMUX_BUILD_TESTS`: Build the ctest suite (`ON` by default; skipped when embedded unless `BRO_BUILD_TESTS=ON`).
+- `BROMUX_WITH_BROIMAGE`: Link `broimage` into the `bromux` server executable to decode compressed inline images (`ON`).
 - `BROMUX_COVERAGE`: Enable gcov coverage on GCC/Clang (`OFF`).
 
 ## Documentation
