@@ -126,6 +126,8 @@ void ServerSession::ask_clipboard(ClipRequest& r, Attachment& a) {
 
 bool ServerSession::clipboard_read_async(uint64_t request, std::string_view selection) {
     if (clipboard_policy != ClipboardPolicy::ReadWrite) return false;
+    constexpr size_t kMaxClipRequests = 64;
+    if (clip_requests.size() >= kMaxClipRequests) return false;
     Attachment* best = clipboard_answerer();
     if (!best) return false;
     ClipRequest r;

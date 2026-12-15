@@ -32,13 +32,17 @@ TeeWriter::~TeeWriter() { close(); }
 bool TeeWriter::open(const std::string& path, const TeeHeader& header) {
     close();
 #if !defined(_WIN32)
-    int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
     if (fd < 0) return false;
     f_ = ::fdopen(fd, "wb");
+    if (!f_) {
+        ::close(fd);
+        return false;
+    }
 #else
     f_ = std::fopen(path.c_str(), "wb");
-#endif
     if (!f_) return false;
+#endif
     std::string h(kMagic, sizeof kMagic);
     put16(h, uint32_t(header.cols));
     put16(h, uint32_t(header.rows));

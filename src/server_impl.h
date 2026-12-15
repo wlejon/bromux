@@ -224,7 +224,7 @@ public:
     void run();
     void request_stop() {
         stop_requested_ = true;
-        if (loop_) loop_->wake();
+        if (waker_) waker_->wake();
     }
 
     // LoopHandler

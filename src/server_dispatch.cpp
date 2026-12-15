@@ -284,12 +284,23 @@ void ServerCore::handle(Conn& c, uint16_t type, std::string_view payload) {
             send_error(c, 0, ErrorCode::NoSuchSession, "no session " + std::to_string(m.session));
             return;
         }
+        constexpr size_t kMaxMetaEntries = 256;
+        constexpr size_t kMaxMetaKey = 256;
+        constexpr size_t kMaxMetaValue = 64 * 1024;
+        if (!m.erase && (m.key.size() > kMaxMetaKey || m.value.size() > kMaxMetaValue)) {
+            send_error(c, 0, ErrorCode::Internal, "metadata key or value too large");
+            return;
+        }
         auto it = std::find_if(s->meta.begin(), s->meta.end(), [&](const auto& p) { return p.first == m.key; });
         if (m.erase) {
             if (it != s->meta.end()) s->meta.erase(it);
         } else if (it != s->meta.end()) {
             it->second = m.value;
         } else {
+            if (s->meta.size() >= kMaxMetaEntries) {
+                send_error(c, 0, ErrorCode::Internal, "metadata entry limit reached");
+                return;
+            }
             s->meta.emplace_back(m.key, m.value);
         }
         notify(NotifyKind::Changed, *s);

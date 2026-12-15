@@ -17,6 +17,7 @@
 #include <bromux/paths.h>
 #include <bromux/server.h>
 
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -62,16 +63,16 @@ int usage() {
     return 2;
 }
 
-Server* g_server = nullptr;
+std::atomic<Server*> g_server{nullptr};
 
 #if defined(_WIN32)
 BOOL WINAPI on_console_ctrl(DWORD) {
-    if (g_server) g_server->stop();
+    if (Server* s = g_server.load(std::memory_order_acquire)) s->stop();
     return TRUE;
 }
 #else
 void on_signal(int) {
-    if (g_server) g_server->stop();
+    if (Server* s = g_server.load(std::memory_order_acquire)) s->stop();
 }
 
 // Classic double fork: the caller's child returns at once (the spawner reaps
@@ -87,9 +88,9 @@ void daemonize(const std::string& log_path) {
     if (::chdir("/") != 0) {
     }
     ::umask(077);
-    int in = ::open("/dev/null", O_RDONLY);
-    int out = log_path.empty() ? ::open("/dev/null", O_WRONLY)
-                               : ::open(log_path.c_str(), O_WRONLY | O_CREAT | O_APPEND, 0600);
+    int in = ::open("/dev/null", O_RDONLY | O_CLOEXEC);
+    int out = log_path.empty() ? ::open("/dev/null", O_WRONLY | O_CLOEXEC)
+                               : ::open(log_path.c_str(), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
     if (in >= 0) ::dup2(in, 0);
     if (out >= 0) {
         ::dup2(out, 1);
@@ -155,11 +156,16 @@ int cmd_server(Args& a) {
     std::shared_ptr<std::FILE> log_file;
     if (!log_path.empty()) {
 #if !defined(_WIN32)
-        int fd = ::open(log_path.c_str(), O_WRONLY | O_CREAT | O_APPEND, 0600);
+        int fd = ::open(log_path.c_str(), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
         if (fd >= 0) {
-            log_file.reset(::fdopen(fd, "a"), [](std::FILE* f) {
-                if (f) std::fclose(f);
-            });
+            std::FILE* f = ::fdopen(fd, "a");
+            if (f) {
+                log_file.reset(f, [](std::FILE* fp) {
+                    if (fp) std::fclose(fp);
+                });
+            } else {
+                ::close(fd);
+            }
         }
 #else
         log_file.reset(std::fopen(log_path.c_str(), "a"), [](std::FILE* f) {
@@ -195,9 +201,9 @@ int cmd_server(Args& a) {
         if (opt.log) opt.log(err);
         return 1;
     }
-    g_server = &server;
+    g_server.store(&server, std::memory_order_release);
     server.run();
-    g_server = nullptr;
+    g_server.store(nullptr, std::memory_order_release);
     return 0;
 }
 

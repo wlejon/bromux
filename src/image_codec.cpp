@@ -138,7 +138,7 @@ bool ImageMirror::apply_images(wire::Reader& r) {
     const int cw = int(r.varint_max(4096));
     const int ch = int(r.varint_max(4096));
     const uint8_t flags = r.u8();
-    const uint64_t n = r.varint_max(r.remaining());
+    const uint64_t n = r.varint_max(std::min<uint64_t>(kMaxImages, r.remaining() / 16));
     if (!r.ok()) return false;
     std::vector<Entry> images;
     images.reserve(size_t(n));
@@ -152,8 +152,12 @@ bool ImageMirror::apply_images(wire::Reader& r) {
         const uint8_t source = r.u8();
         img.width = uint32_t(r.varint_max(kMaxSide));
         img.height = uint32_t(r.varint_max(kMaxSide));
-        const uint64_t nframes = r.varint_max(std::min<uint64_t>(kMaxFrames, r.remaining()));
-        if (!r.ok() || source > uint8_t(bropty::ImageSource::Iterm2) || nframes == 0) return false;
+        const uint64_t nframes = r.varint_max(std::min<uint64_t>(kMaxFrames, r.remaining() / 2));
+        if (!r.ok() || source > uint8_t(bropty::ImageSource::Iterm2) || nframes == 0 ||
+            img.width == 0 || img.height == 0)
+            return false;
+        const uint64_t frame_bytes = uint64_t(img.width) * uint64_t(img.height) * 4u;
+        if (frame_bytes == 0 || frame_bytes > kMaxTotalPixelBytes) return false;
         img.source = bropty::ImageSource(source);
         e.serials.resize(size_t(nframes));
         img.frames.resize(size_t(nframes));
@@ -171,9 +175,14 @@ bool ImageMirror::apply_images(wire::Reader& r) {
             return false;
         // Every serial this list names is held (moved over), the rest go.
         for (uint64_t s : e.serials) {
-            if (!s || keep.count(s)) continue;
+            if (!s) continue;
+            if (auto kit = keep.find(s); kit != keep.end()) {
+                if (kit->second.width != img.width || kit->second.height != img.height) return false;
+                continue;
+            }
             auto it = pixels_.find(s);
             if (it != pixels_.end()) {
+                if (it->second.width != img.width || it->second.height != img.height) return false;
                 keep.emplace(s, std::move(it->second));
             } else {
                 Pixels px;
@@ -184,7 +193,7 @@ bool ImageMirror::apply_images(wire::Reader& r) {
         }
         images.push_back(std::move(e));
     }
-    const uint64_t m = r.varint_max(r.remaining());
+    const uint64_t m = r.varint_max(std::min<uint64_t>(kMaxPlacements, r.remaining() / 21));
     if (!r.ok()) return false;
     std::vector<bropty::Placement> placements(static_cast<size_t>(m));
     for (bropty::Placement& p : placements)
@@ -208,9 +217,18 @@ bool ImageMirror::apply_data(wire::Reader& r) {
     auto it = pixels_.find(serial);
     if (it == pixels_.end() || it->second.done) return true;  // not (or no longer) wanted
     Pixels& px = it->second;
-    const size_t total = size_t(px.width) * px.height * 4;
-    if (offset != px.received || offset + bytes.size() > total) return false;
-    if (px.rgba.size() != total) px.rgba.resize(total);
+    const uint64_t total64 = uint64_t(px.width) * uint64_t(px.height) * 4u;
+    if (total64 == 0 || total64 > kMaxTotalPixelBytes) return false;
+    const size_t total = size_t(total64);
+    if (offset != px.received || offset > total || bytes.size() > total - size_t(offset)) return false;
+    if (px.rgba.size() != total) {
+        size_t allocated = 0;
+        for (const auto& [s, entry] : pixels_) {
+            allocated += entry.done ? entry.done->rgba.size() : entry.rgba.size();
+        }
+        if (allocated > kMaxTotalPixelBytes || total > kMaxTotalPixelBytes - allocated) return false;
+        px.rgba.resize(total);
+    }
     if (!bytes.empty()) std::memcpy(px.rgba.data() + offset, bytes.data(), bytes.size());
     px.received += bytes.size();
     if (px.received == total) {

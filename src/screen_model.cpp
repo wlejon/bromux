@@ -5,8 +5,8 @@
 namespace bromux {
 
 namespace {
-constexpr uint64_t kMaxRows = 0xFFFF;
-constexpr uint64_t kMaxCols = 0xFFFF;
+constexpr uint64_t kMaxRows = 2048;
+constexpr uint64_t kMaxCols = 4096;
 }  // namespace
 
 ScreenModel::ScreenModel() { reset(); }

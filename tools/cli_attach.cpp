@@ -189,7 +189,8 @@ void draw(const HostTerminal& host, Client& client, uint64_t sid, bool full) {
             if (c.wide() == bropty::Wide::Lead && x + 1 >= cols) break;  // half a wide char does not fit
             if (c.style != cur_style) {
                 cur_style = c.style;
-                out += sgr(m->style(c.style));
+                const bropty::Style st = (x < row.cols && row.styles) ? row.styles[c.style] : bropty::Style{};
+                out += sgr(st);
             }
             if (c.is_empty() || c.wide() == bropty::Wide::SpacerHead) {
                 out.push_back(' ');

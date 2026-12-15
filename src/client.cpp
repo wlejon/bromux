@@ -83,18 +83,63 @@ std::unique_ptr<Stream> connect_or_start(const ConnectOptions& options, std::str
     return s;
 }
 
+namespace {
+
+bool valid_ssh_host(std::string_view host) {
+    if (host.empty() || host[0] == '-') return false;
+    for (unsigned char c : host) {
+        if (c <= 0x20 || c == 0x7f) return false;
+    }
+    return true;
+}
+
+bool valid_remote_arg(std::string_view s) {
+    if (s.empty()) return false;
+    for (unsigned char c : s) {
+        if (c == '\0' || c == '\r' || c == '\n') return false;
+    }
+    return true;
+}
+
+std::string posix_shell_quote(std::string_view s) {
+    std::string out;
+    out.reserve(s.size() + 2);
+    out.push_back('\'');
+    for (char c : s) {
+        if (c == '\'') out += "'\\''";
+        else out.push_back(c);
+    }
+    out.push_back('\'');
+    return out;
+}
+
+}  // namespace
+
 std::unique_ptr<Client> Client::connect_ssh(const SshTarget& target, const ConnectOptions& options,
                                             std::string* err) {
+    if (!valid_ssh_host(target.host)) {
+        if (err) *err = "invalid ssh host";
+        return nullptr;
+    }
+    if (!valid_remote_arg(target.remote_bromux)) {
+        if (err) *err = "invalid remote bromux command";
+        return nullptr;
+    }
+    if (!target.server_name.empty() && !valid_server_name(target.server_name)) {
+        if (err) *err = "invalid remote server name";
+        return nullptr;
+    }
     std::vector<std::string> argv{target.ssh_program};
     argv.insert(argv.end(), target.ssh_args.begin(), target.ssh_args.end());
     argv.push_back("-T");  // no remote pty: the channel carries the protocol verbatim
+    argv.push_back("--");
     argv.push_back(target.host);
-    argv.push_back(target.remote_bromux);
-    argv.push_back("proxy");
+    std::string remote_cmd = posix_shell_quote(target.remote_bromux) + " proxy";
     if (!target.server_name.empty()) {
-        argv.push_back("-L");
-        argv.push_back(target.server_name);
+        remote_cmd += " -L ";
+        remote_cmd += posix_shell_quote(target.server_name);
     }
+    argv.push_back(std::move(remote_cmd));
     std::unique_ptr<Stream> s = spawn_stream(argv, err);
     if (!s) return nullptr;
     return connect_stream(std::move(s), options, err);

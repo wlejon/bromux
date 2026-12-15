@@ -55,6 +55,9 @@ class ImageMirror {
 public:
     static constexpr uint32_t kMaxSide = 16384;
     static constexpr size_t kMaxFrames = 4096;
+    static constexpr size_t kMaxImages = 4096;
+    static constexpr size_t kMaxPlacements = 16384;
+    static constexpr size_t kMaxTotalPixelBytes = 256u * 1024u * 1024u;
 
     // An Op_Images / Op_ImageData body. False on malformed input.
     bool apply_images(wire::Reader& r);
