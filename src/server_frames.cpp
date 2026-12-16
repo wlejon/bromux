@@ -281,9 +281,18 @@ void ServerCore::send_history(Conn& c, const FetchHistoryMsg& m) {
     const uint64_t end = r.first_row + r.history_rows;
     r.start = std::clamp<uint64_t>(m.start, r.first_row, end);
     const uint64_t n = std::min<uint64_t>({uint64_t(m.count), end - r.start, kMaxHistoryRows});
-    r.rows.resize(size_t(n));
-    for (uint64_t i = 0; i < n; ++i)
-        s.encoder.encode(r.rows[size_t(i)], t.history_row(size_t(r.start - r.first_row + i)), t);
+    constexpr size_t kMaxHistoryBytes =
+        std::min(wire::kMaxMessage, brolink::wire::kDefaultMaxMessage) - (64u << 10);
+    r.rows.reserve(size_t(n));
+    size_t total_bytes = 0;
+    for (uint64_t i = 0; i < n; ++i) {
+        std::string encoded;
+        s.encoder.encode(encoded, t.history_row(size_t(r.start - r.first_row + i)), t);
+        const size_t row_wire = encoded.size() + 10;  // row bytes + varint length prefix
+        if (row_wire > kMaxHistoryBytes || total_bytes > kMaxHistoryBytes - row_wire) break;
+        total_bytes += row_wire;
+        r.rows.push_back(std::move(encoded));
+    }
     send(c, r);
 }
 

@@ -194,7 +194,9 @@ bool ScreenModel::apply(const FrameMsg& frame, std::string* err, Effects* fx) {
         }
     }
     if (!r.ok()) return bad("truncated frame");
-    if (cursor_.row >= rows() && rows() > 0) return bad("cursor outside the screen");
+    if ((rows() > 0 && (cursor_.row < 0 || cursor_.row >= rows())) ||
+        (cols() > 0 && (cursor_.col < 0 || cursor_.col >= cols())))
+        return bad("cursor outside the screen");
     e.images = images_.finish();
     feed_seq_ = frame.feed_seq;
     frame_seq_ = frame.frame_seq;

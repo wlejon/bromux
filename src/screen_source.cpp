@@ -1,11 +1,19 @@
 #include "bromux/screen_source.h"
 
 #include <algorithm>
+#include <climits>
+#include <cstdint>
 #include <iterator>
 
 namespace bromux {
 
 bool decode_history(const HistoryMsg& h, HistoryChunk& out, std::string* err) {
+    constexpr uint64_t kMaxRow = uint64_t(INT64_MAX) / 2;
+    if (h.first_row > kMaxRow || h.history_rows > kMaxRow || h.start > kMaxRow ||
+        h.rows.size() > kMaxRow - h.start) {
+        if (err) *err = "history row range overflow";
+        return false;
+    }
     out.feed_seq = h.feed_seq;
     out.first_row = int64_t(h.first_row);
     out.history_rows = h.history_rows;
@@ -131,6 +139,10 @@ void ScreenSource::history_arrived(uint32_t req, const HistoryChunk& chunk) {
         inflight_.erase(f);
     }
     if (chunk.epoch != m_.history_epoch()) return;
+    constexpr int64_t kMaxRow = INT64_MAX / 2;
+    if (chunk.first_row < 0 || chunk.first_row > kMaxRow || chunk.history_rows > uint64_t(kMaxRow) ||
+        chunk.start < 0 || chunk.start > kMaxRow || chunk.rows.size() > uint64_t(kMaxRow - chunk.start))
+        return;
     const int64_t first = m_.history_first_row();
     const int64_t top = m_.screen_top_row();
     // The newest history row as the server read it may still unwrap (its
