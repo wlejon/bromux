@@ -58,7 +58,7 @@ struct SshTarget {
     std::string host;  // [user@]host, or an ssh config alias
     std::vector<std::string> ssh_args;  // e.g. {"-p", "2222", "-C"}
     std::string ssh_program{"ssh"};
-    std::string remote_bromux{"bromux"};  // the bromux executable on the remote
+    std::string remote_bromux{"bromux"};  // the bromux command on the remote, run by its shell as written
     std::string server_name;              // remote server name (empty: default)
 };
 

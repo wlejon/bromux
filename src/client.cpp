@@ -134,7 +134,12 @@ std::unique_ptr<Client> Client::connect_ssh(const SshTarget& target, const Conne
     argv.push_back("-T");  // no remote pty: the channel carries the protocol verbatim
     argv.push_back("--");
     argv.push_back(target.host);
-    std::string remote_cmd = posix_shell_quote(target.remote_bromux) + " proxy";
+    // remote_bromux is the operator's own command (bromux's --remote-bromux),
+    // run by the remote shell as written, so `~/.local/bin/bromux`,
+    // `$HOME/bin/bromux` and `env X=1 bromux` work as they always did; quoting
+    // it made each a missing file. Only control characters are refused
+    // (valid_remote_arg). server_name, which names a server, is quoted.
+    std::string remote_cmd = target.remote_bromux + " proxy";
     if (!target.server_name.empty()) {
         remote_cmd += " -L ";
         remote_cmd += posix_shell_quote(target.server_name);
