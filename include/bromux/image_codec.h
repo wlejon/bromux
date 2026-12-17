@@ -53,11 +53,23 @@ void write_image_data(wire::Writer& w, const bropty::ImagePixels& px, size_t off
 
 class ImageMirror {
 public:
+    // At least what the server's terminal holds (bropty::GraphicsOptions'
+    // defaults): a mirror refusing an image the server accepted answers the
+    // frame with an error and no ack, and the session stops updating. The
+    // pixel budget was 256 MiB against bropty's 320 MiB quota, so one valid
+    // 8192x8192 kitty image froze it.
     static constexpr uint32_t kMaxSide = 16384;
     static constexpr size_t kMaxFrames = 4096;
     static constexpr size_t kMaxImages = 4096;
     static constexpr size_t kMaxPlacements = 16384;
-    static constexpr size_t kMaxTotalPixelBytes = 256u * 1024u * 1024u;
+    static constexpr size_t kMaxTotalPixelBytes = bropty::GraphicsOptions{}.storage_limit;
+    static_assert(kMaxSide >= bropty::GraphicsOptions{}.max_width &&
+                      kMaxSide >= bropty::GraphicsOptions{}.max_height,
+                  "the mirror must accept every image size the terminal does");
+    static_assert(kMaxFrames >= bropty::GraphicsOptions{}.max_frames &&
+                      kMaxImages >= bropty::GraphicsOptions{}.max_images &&
+                      kMaxPlacements >= bropty::GraphicsOptions{}.max_placements,
+                  "the mirror must accept every image count the terminal does");
 
     // An Op_Images / Op_ImageData body. False on malformed input.
     bool apply_images(wire::Reader& r);
