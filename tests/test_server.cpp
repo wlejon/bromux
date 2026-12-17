@@ -370,7 +370,17 @@ void test_history() {
     if (!c) return;
     uint64_t id = make(*c, f.spec({"lines", "700"}, 80, 24));
     if (!attach(*c, id, 80, 24)) return;
-    CHECK(wait_text(*c, id, "LINES DONE", 20s));
+    // Wait until LINES DONE and its trailing CRLF have both landed (cursor on
+    // a row below it): on ConPTY the newline can arrive in a later packet than
+    // the text, which would scroll off first_row() after `t` is snapshotted.
+    CHECK(fx::pump_until(*c, [&] {
+        const ScreenModel* m = c->screen(id);
+        if (!m) return false;
+        const int cy = m->cursor().row;
+        for (int y = 0; y < cy && y < m->rows(); ++y)
+            if (m->row(y).text().find("LINES DONE") != std::string::npos) return true;
+        return false;
+    }, 20s));
     CHECK(c->sync(id));
     const ScreenModel* m = c->screen(id);
     CHECK(m && m->history_rows() > 600);
@@ -421,7 +431,17 @@ void test_view() {
     spec.scrollback_rows = 600;  // rows are evicted: numbers are absolute
     uint64_t id = make(*c, spec);
     if (!attach(*c, id, 80, 24)) return;
-    CHECK(wait_text(*c, id, "LINES DONE", 20s));
+    // Wait until LINES DONE and its trailing CRLF have both landed (cursor on
+    // a row below it): on ConPTY the newline can arrive in a later packet than
+    // the text, which would scroll off first_row() after `t` is snapshotted.
+    CHECK(fx::pump_until(*c, [&] {
+        const ScreenModel* m = c->screen(id);
+        if (!m) return false;
+        const int cy = m->cursor().row;
+        for (int y = 0; y < cy && y < m->rows(); ++y)
+            if (m->row(y).text().find("LINES DONE") != std::string::npos) return true;
+        return false;
+    }, 20s));
     CHECK(c->sync(id));
     bropty::TerminalView* v = c->view(id);
     ScreenSource* src = c->source(id);
